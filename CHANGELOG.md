@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.7
+- Kakeibo no longer asks for your Keychain password every few hours. It reads Claude Code's login the way Claude Code does (with `/usr/bin/security`), so Always Allow is no longer needed and Claude Code renewing its login no longer brings the prompt back.
+
 ## 0.3.6
 - New `kakeibo open-at-login on` (or `off`) turns Open at Login on or off from the command line or MCP, without opening Settings. With no state, it shows whether it is on. If macOS needs your approval first, it says so.
 - Building from source installs to `/Applications/Kakeibo.app` instead of `~/Applications` (`APP_DIR` picks another folder). Copies from the download or Homebrew are unaffected.

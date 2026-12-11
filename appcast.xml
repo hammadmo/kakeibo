@@ -3,6 +3,19 @@
     <channel>
         <title>Kakeibo</title>
         <item>
+            <title>0.3.7</title>
+            <pubDate>Fri, 11 Dec 2026 03:47:05 +0200</pubDate>
+            <sparkle:version>202612110346</sparkle:version>
+            <sparkle:shortVersionString>0.3.7</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<ul>
+<li>Kakeibo no longer asks for your Keychain password every few hours. It reads Claude Code's login the way Claude Code does (with <code>/usr/bin/security</code>), so Always Allow is no longer needed and Claude Code renewing its login no longer brings the prompt back.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/hammadmo/kakeibo/releases/download/v0.3.7/Kakeibo-0.3.7.zip" length="4271426" type="application/octet-stream" sparkle:edSignature="opqK8zu7Kn40Cn64MLmek+33S3teu6od/KVTq6aLwlvYAeLhubHcCkV8RzwnQ7n29IvkVojeULaqMTo5kUCXDA=="/>
+        </item>
+        <item>
             <title>0.3.6</title>
             <pubDate>Fri, 27 Nov 2026 22:46:03 +0200</pubDate>
             <sparkle:version>202611272244</sparkle:version>
@@ -29,19 +42,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/hammadmo/kakeibo/releases/download/v0.3.5/Kakeibo-0.3.5.zip" length="4269001" type="application/octet-stream" sparkle:edSignature="YO6fxIeSf1DO3+SnW1JUr9T3fxZijykcirRmhQUbp40XmO5s1tYn89WRXTS079M9heSXZGhEx2/lzGegyTm3AA=="/>
-        </item>
-        <item>
-            <title>0.3.4</title>
-            <pubDate>Thu, 26 Nov 2026 02:48:11 +0200</pubDate>
-            <sparkle:version>202611260247</sparkle:version>
-            <sparkle:shortVersionString>0.3.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<ul>
-<li>Alerts carry a picture in Kakeibo's look: the ensō Gauge on black lacquer with the Used %, in gold, or vermilion with the 家 seal at 90%; a reset shows 0, and the daily numbers show the seal. macOS draws the notification itself, so this picture is the part an app can style.</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/hammadmo/kakeibo/releases/download/v0.3.4/Kakeibo-0.3.4.zip" length="4269473" type="application/octet-stream" sparkle:edSignature="YOo0PfODcLd0apbxOZryNR84GUNuMfdb0Ot390BpJSd+pgxx5yexZlHRH55RxCq+U9iXphGoXVOTl6AcfFgmCA=="/>
         </item>
     </channel>
 </rss>
