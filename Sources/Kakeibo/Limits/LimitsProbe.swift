@@ -14,7 +14,7 @@ enum LimitsProbe {
         Task {
             await model.limits.fetch(force: true)
             print("PROBE status \(model.limits.status)")
-            if let login = ClaudeLogin.read() {
+            if let login = await ClaudeLogin.read() {
                 print("PROBE login expires \(login.expiresAt?.description ?? "nil") (now \(Date.now))")
             } else {
                 print("PROBE no login in the Keychain")

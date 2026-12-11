@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import Security
 import SwiftData
 import KakeiboKit
 
@@ -63,11 +62,11 @@ final class LimitsService {
         lastFetch = .now
         if let fixture = Self.fixture { applyFixture(fixture); return true }
 
-        guard var login = ClaudeLogin.read() else { status = .signedOut; return true }
+        guard var login = await ClaudeLogin.read() else { status = .signedOut; return true }
         // The access token lasts about 8 hours and only Claude Code renews it, when
         // it makes a call. One tiny Haiku call renews it; then read it again.
         if login.isExpired {
-            if await renewIfDue(), let renewed = ClaudeLogin.read() { login = renewed }
+            if await renewIfDue(), let renewed = await ClaudeLogin.read() { login = renewed }
             if login.isExpired { status = .expired; return true }
         }
         do {
@@ -79,7 +78,7 @@ final class LimitsService {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code == 401 {
                 // Renewed elsewhere, or not yet: renew once and try again on the next tick.
-                if await renewIfDue(), ClaudeLogin.read()?.accessToken != login.accessToken { lastFetch = nil }
+                if await renewIfDue(), await ClaudeLogin.read()?.accessToken != login.accessToken { lastFetch = nil }
                 status = .expired
                 return true
             }
@@ -187,22 +186,34 @@ final class LimitsService {
 }
 
 /// Claude Code's OAuth login, read from its Keychain item. Never written or logged.
-struct ClaudeLogin {
+struct ClaudeLogin: Sendable {
     let accessToken: String
     let expiresAt: Date?
 
     var isExpired: Bool { expiresAt.map { $0 < .now } ?? false }
 
-    static func read() -> ClaudeLogin? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "Claude Code-credentials",
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data,
+    /// Read through /usr/bin/security, as Claude Code itself does. The item trusts
+    /// that tool, so macOS never asks for the Keychain password; reading it
+    /// directly asked again each time Claude Code rewrote the item with a new token.
+    static func read() async -> ClaudeLogin? {
+        await Task.detached(priority: .utility) { parse(itemData()) }.value
+    }
+
+    nonisolated private static func itemData() -> Data? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
+    }
+
+    nonisolated static func parse(_ data: Data?) -> ClaudeLogin? {
+        guard let data,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let oauth = json["claudeAiOauth"] as? [String: Any],
               let token = oauth["accessToken"] as? String, !token.isEmpty,
@@ -214,7 +225,7 @@ struct ClaudeLogin {
         return ClaudeLogin(accessToken: token, expiresAt: expires)
     }
 
-    private static func isActive(_ loginEnded: Any?) -> Bool {
+    nonisolated private static func isActive(_ loginEnded: Any?) -> Bool {
         switch loginEnded {
         case nil, is NSNull: true
         case let flag as NSNumber: !flag.boolValue
