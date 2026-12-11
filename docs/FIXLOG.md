@@ -83,3 +83,28 @@ Cause: Kakeibo first got notification permission before it had its own icon, and
 Fix: restarted `usernoted` and `NotificationCenter` and re-registered the app with `lsregister -f`. Alerts also carry
 an ensō picture now (`AlertArt`), the one part of a notification an app can style.
 Rule: after an app's icon changes, restart `usernoted` once so notifications pick it up.
+
+## Keychain password prompt every few hours
+Symptom: macOS asked for the Keychain password for "Claude Code-credentials" about
+every 12 hours, even after Always Allow.
+Cause: Kakeibo read the item directly (`SecItemCopyMatching`), so it needed its own
+entry in the item's access list. That list still named the old
+`~/Applications/Kakeibo.app` after the move to /Applications, and Always Allow did
+not survive Claude Code rewriting the item with each new token.
+Fix: `ClaudeLogin.read()` runs `/usr/bin/security find-generic-password -w`, as Claude
+Code does; the item trusts that tool, so no prompt. It runs off the main thread.
+Rule: read another app's Keychain item the way that app reads it; never rely on an
+access-list entry the owning app can rewrite.
+
+## Claude Code's login was emptied and Kakeibo said "sign in"
+Symptom: the popover asked to sign in to Claude Code; `claude auth status` said
+`loggedIn: false` while the desktop app's Claude Code kept working.
+Cause: not found. The Keychain item kept its fields but its access and refresh
+tokens were emptied (2026-12-11 00:36 local), though the refresh token was valid
+until 2026-12-22. Limits had already stopped updating 13 hours earlier. The desktop
+app signs in on its own, so only the CLI login was gone. A suspect, unproven:
+`renewLogin` terminates `claude` after 60 seconds, which could cut a token refresh
+in half.
+Fix: none in code; signing in again with `claude auth login` restored limits at once.
+Rule: when Kakeibo says "sign in", check `claude auth status` first; if it happens
+again with a valid refresh token, look at the renewal's 60-second kill.
