@@ -8,8 +8,8 @@
 ## App
 - `App.swift`: `MenuBarExtra` (popover), the Dashboard `Window`, a snapshot-only popover window,
   `Settings`. Activation is `.accessory` until a titled window opens.
-- `AppModel`: shared state; owns `LimitsService` (Keychain login → OAuth usage endpoint every 5 min,
-  stores `LimitSnapshot` in SwiftData) and `UsageService` (re-reads logs every minute).
+- `AppModel`: shared state; owns `LimitsService` (Claude Code's login → OAuth usage endpoint every 5 min,
+  stores `LimitSnapshot` in SwiftData; the login, its renewal, and the endpoint sit behind `ClaudeAccount`) and `UsageService` (re-reads logs every minute).
 - `Startup.run` starts timers and test modes, called from the menu bar label and the Dashboard
   (test runs open the Dashboard, so they never depend on the menu bar having room).
 - `DesignKit/`: Hachibu's kit (`Ink`, `KitType`, `Metric`, `EnsoGauge`, buttons) + `kitCard()`. See design/KIT.md.
@@ -24,6 +24,9 @@ Log parsing runs in the `UsageStore` actor, files in a task group. Network uses 
 Everything else is main actor.
 
 ## Test seams
+`ClaudeAccount` (`Limits/ClaudeAccount.swift`): `LiveClaudeAccount` reads the login with `/usr/bin/security`, renews
+it with one Haiku call through `ClaudeCLI`, and calls Anthropic; the self-test drives `LimitsService` with
+`FakeClaudeAccount` through the expired, renewed, signed-out, and 401 paths.
 `APP_STORE` in /tmp switches to fixture limits (`APP_LIMITS`) and fixture logs (`/tmp/Kakeibo-logs`,
 written by `SeedData.writeLogs`). Self-test: `tools/selftest.sh`. Snapshots: `tools/snap.sh`.
 

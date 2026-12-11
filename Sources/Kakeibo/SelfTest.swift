@@ -210,6 +210,40 @@ enum SelfTest {
                   first && !second && third && runs == 2, "\(first) \(second) \(third) \(runs)")
             unsetenv("APP_CLAUDE")
 
+            // Claude Code's login paths, through a scripted account (no Keychain, no network).
+            @MainActor func service(_ account: FakeClaudeAccount) -> LimitsService {
+                LimitsService(container: nil, account: account, fixture: nil)
+            }
+            let renewing = FakeClaudeAccount(FakeClaudeAccount.expired)
+            renewing.renewed = FakeClaudeAccount.fresh
+            let renewed = service(renewing)
+            await renewed.fetch(force: true)
+            check("an expired login is renewed, then limits are fetched",
+                  renewed.status == .ok && renewed.current?.session?.used == 30 && renewing.renewals == 1,
+                  "\(renewed.status) \(renewing.renewals)")
+
+            let stuck = FakeClaudeAccount(FakeClaudeAccount.fresh)
+            let kept = service(stuck)
+            await kept.fetch(force: true)
+            stuck.current = FakeClaudeAccount.expired
+            await kept.fetch(force: true)
+            check("a login that stays expired keeps the last reading and says so",
+                  kept.status == .expired && kept.current?.session?.used == 30 && stuck.renewals == 1 && stuck.usageCalls == 1,
+                  "\(kept.status) \(stuck.renewals) \(stuck.usageCalls)")
+
+            let refused = FakeClaudeAccount(FakeClaudeAccount.fresh)
+            refused.status = 401
+            let rejected = service(refused)
+            await rejected.fetch(force: true)
+            await rejected.fetch(force: true)
+            check("a 401 renews the login once, not on every fetch",
+                  rejected.status == .expired && refused.renewals == 1 && refused.usageCalls == 2,
+                  "\(rejected.status) \(refused.renewals) \(refused.usageCalls)")
+
+            let signedOut = service(FakeClaudeAccount(nil))
+            await signedOut.fetch(force: true)
+            check("no login shows signed out", signedOut.status == .signedOut)
+
             // Alerts carry an ensō picture (the part of a notification an app can style).
             let art = AlertArt.png(percent: 92, warning: true)
             check("Alerts get an ensō picture", art.map { FileManager.default.fileExists(atPath: $0.path) } ?? false

@@ -26,6 +26,8 @@ Benefits: the expired, renewed, and signed-out paths get self-test checks; `fetc
 Proof: the 37 self-test checks, `kakeibo limits` against the real login, and `--probe-limits` give the same results.
 Plan: 1) add the protocol with the Keychain adapter, 2) move `fetch` over, 3) add the fixture adapter and three checks.
 Do it if the login logic changes again.
+**Done 2026-12-11**, after the login moved to `/usr/bin/security`: `ClaudeAccount` also owns the usage call, so the
+401 path is testable too. Self-test 36 → 40 checks; `kakeibo limits` against the real login unchanged.
 
 ## One reader for Claude Code log lines  [Worth exploring, unchanged]
 
