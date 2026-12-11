@@ -24,13 +24,18 @@ final class LimitsService {
     private var lastFetch: Date?
     private var timer: Task<Void, Never>?
     private let container: ModelContainer?
+    private let account: ClaudeAccount
+    /// Fixture limits to show instead of fetching (snapshots, self-test).
+    private let fixtureName: String?
 
     /// Fetch every 5 minutes; never more than once a minute.
     var interval: Duration = .seconds(300)
     static let minimumGap: TimeInterval = 60
 
-    init(container: ModelContainer?) {
+    init(container: ModelContainer?, account: ClaudeAccount = LiveClaudeAccount(), fixture: String? = LimitsService.fixture) {
         self.container = container
+        self.account = account
+        self.fixtureName = fixture
         pruneOld()
         loadLast()
     }
@@ -60,25 +65,20 @@ final class LimitsService {
     func fetch(force: Bool = false) async -> Bool {
         if !force, let lastFetch, Date.now.timeIntervalSince(lastFetch) < Self.minimumGap { return false }
         lastFetch = .now
-        if let fixture = Self.fixture { applyFixture(fixture); return true }
+        if let fixtureName { applyFixture(fixtureName); return true }
 
-        guard var login = await ClaudeLogin.read() else { status = .signedOut; return true }
+        guard var login = await account.login() else { status = .signedOut; return true }
         // The access token lasts about 8 hours and only Claude Code renews it, when
         // it makes a call. One tiny Haiku call renews it; then read it again.
         if login.isExpired {
-            if await renewIfDue(), let renewed = await ClaudeLogin.read() { login = renewed }
+            if await renewIfDue(), let renewed = await account.login() { login = renewed }
             if login.isExpired { status = .expired; return true }
         }
         do {
-            var request = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
-            request.setValue("Bearer \(login.accessToken)", forHTTPHeaderField: "Authorization")
-            request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
-            request.timeoutInterval = 20
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let (code, data) = try await account.usage(token: login.accessToken)
             if code == 401 {
                 // Renewed elsewhere, or not yet: renew once and try again on the next tick.
-                if await renewIfDue(), await ClaudeLogin.read()?.accessToken != login.accessToken { lastFetch = nil }
+                if await renewIfDue(), await account.login()?.accessToken != login.accessToken { lastFetch = nil }
                 status = .expired
                 return true
             }
@@ -104,7 +104,7 @@ final class LimitsService {
     func renewIfDue(now: Date = .now) async -> Bool {
         if let lastRenewal, now.timeIntervalSince(lastRenewal) < Self.renewalGap { return false }
         lastRenewal = now
-        await Task.detached(priority: .utility) { ClaudeCLI.renewLogin() }.value
+        await account.renewLogin()
         return true
     }
 
