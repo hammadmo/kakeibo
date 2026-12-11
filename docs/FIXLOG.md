@@ -105,6 +105,8 @@ until 2026-12-22. Limits had already stopped updating 13 hours earlier. The desk
 app signs in on its own, so only the CLI login was gone. A suspect, unproven:
 `renewLogin` terminates `claude` after 60 seconds, which could cut a token refresh
 in half.
-Fix: none in code; signing in again with `claude auth login` restored limits at once.
-Rule: when Kakeibo says "sign in", check `claude auth status` first; if it happens
-again with a valid refresh token, look at the renewal's 60-second kill.
+Fix: signing in again with `claude auth login` restored limits at once. Then, for the
+suspect: `ClaudeCLI.renewLogin` still waits up to 60 seconds but never stops `claude`,
+and never starts a second renewal while one runs (self-test check).
+Rule: never kill a process that may be writing credentials; stop waiting for it instead.
+When Kakeibo says "sign in", check `claude auth status` first.

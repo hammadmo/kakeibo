@@ -24,10 +24,15 @@ enum ClaudeCLI {
     /// Renews Claude Code's expired access token. `claude auth status` only
     /// reads the login, so this makes one tiny real call instead: Claude Code
     /// renews the token with its refresh token before any request. Haiku, no
-    /// tools, no MCP servers, no session file; about 1,000 tokens. Gives up
-    /// after 60 seconds.
-    nonisolated static func renewLogin() {
-        guard let claude = find() else { return }
+    /// tools, no MCP servers, no session file; about 1,000 tokens.
+    ///
+    /// Waits up to `wait` seconds, then returns but never stops `claude`: a kill
+    /// mid-refresh can leave the Keychain with a refresh token the server already
+    /// replaced, which empties the login (docs/FIXLOG.md). Skipped while one still
+    /// runs. Returns whether it finished in time.
+    @discardableResult
+    nonisolated static func renewLogin(wait: TimeInterval = 60) -> Bool {
+        guard let claude = find(), renewal.start() else { return false }
         let process = Process()
         process.executableURL = claude
         process.arguments = ["-p", "--model", "haiku", "--output-format", "json", "--no-session-persistence",
@@ -37,12 +42,27 @@ enum ClaudeCLI {
         process.standardInput = input
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return }
+        process.terminationHandler = { _ in renewal.end() }
+        guard (try? process.run()) != nil else { renewal.end(); return false }
         input.fileHandleForWriting.write(Data("ok".utf8))
         try? input.fileHandleForWriting.close()
-        let deadline = Date.now.addingTimeInterval(60)
+        let deadline = Date.now.addingTimeInterval(wait)
         while process.isRunning && Date.now < deadline { Thread.sleep(forTimeInterval: 0.2) }
-        if process.isRunning { process.terminate() }
+        return !process.isRunning
+    }
+
+    /// Whether a renewal is still running.
+    nonisolated static var isRenewing: Bool { renewal.running }
+
+    private nonisolated static let renewal = RenewalFlag()
+
+    /// One renewal at a time, across threads.
+    private nonisolated final class RenewalFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var busy = false
+        var running: Bool { lock.withLock { busy } }
+        func start() -> Bool { lock.withLock { busy ? false : { busy = true; return true }() } }
+        func end() { lock.withLock { busy = false } }
     }
 
     nonisolated static func lines(_ url: URL) -> [Data] {

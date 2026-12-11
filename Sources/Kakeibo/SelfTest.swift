@@ -208,6 +208,20 @@ enum SelfTest {
             let runs = ((try? String(contentsOfFile: marker, encoding: .utf8)) ?? "").split(separator: "\n").count
             check("an expired login is renewed through Claude Code, at most every 30 minutes",
                   first && !second && third && runs == 2, "\(first) \(second) \(third) \(runs)")
+
+            // A slow renewal is waited for, then left to finish: killing claude mid-refresh
+            // can empty its login. A second renewal never starts while one runs.
+            let slow = "/tmp/Kakeibo-renew-slow"
+            try? FileManager.default.removeItem(atPath: slow)
+            fakeCLI("echo start >> \(slow); sleep 2; echo done >> \(slow)")
+            let finished = await Task.detached { ClaudeCLI.renewLogin(wait: 0.5) }.value
+            let stillRunning = ClaudeCLI.isRenewing
+            let overlapped = await Task.detached { ClaudeCLI.renewLogin(wait: 0.5) }.value
+            for _ in 0..<40 where ClaudeCLI.isRenewing { try? await Task.sleep(for: .milliseconds(100)) }
+            let lines = ((try? String(contentsOfFile: slow, encoding: .utf8)) ?? "").split(separator: "\n")
+            check("a slow login renewal is never killed, and never runs twice at once",
+                  !finished && stillRunning && !overlapped && lines == ["start", "done"] && !ClaudeCLI.isRenewing,
+                  "\(finished) \(stillRunning) \(overlapped) \(lines)")
             unsetenv("APP_CLAUDE")
 
             // Claude Code's login paths, through a scripted account (no Keychain, no network).

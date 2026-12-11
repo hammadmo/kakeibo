@@ -18,7 +18,7 @@ final class LiveClaudeAccount: ClaudeAccount {
     func login() async -> ClaudeLogin? { await ClaudeLogin.read() }
 
     func renewLogin() async {
-        await Task.detached(priority: .utility) { ClaudeCLI.renewLogin() }.value
+        _ = await Task.detached(priority: .utility) { ClaudeCLI.renewLogin() }.value
     }
 
     func usage(token: String) async throws -> (status: Int, body: Data) {
