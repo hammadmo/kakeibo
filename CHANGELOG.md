@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.8
+- Fixed a possible cause of Claude Code's login being emptied (Kakeibo then asks you to sign in). When Kakeibo has Claude Code renew its login, it no longer stops `claude` after 60 seconds, which could cut the token refresh in half. It stops waiting instead and lets `claude` finish, and never runs two renewals at once.
+
 ## 0.3.7
 - Kakeibo no longer asks for your Keychain password every few hours. It reads Claude Code's login the way Claude Code does (with `/usr/bin/security`), so Always Allow is no longer needed and Claude Code renewing its login no longer brings the prompt back.
 
